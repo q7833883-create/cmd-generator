@@ -1,22 +1,193 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>命令生成器 - 即将上线</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trapper · 提示词工作台</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1115;color:#e8e8e8;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-  .box{text-align:center;padding:24px}
-  h1{font-size:32px;margin:0 0 12px}
-  p{color:#9aa0a6;margin:0 0 20px}
-  .tag{display:inline-block;border:1px solid #333;border-radius:999px;padding:6px 14px;color:#9aa0a6;font-size:14px}
+:root{
+  --bg:#0e0f13; --card:#16181f; --card2:#1c1f28; --line:#272b36;
+  --ink:#e8eaf0; --dim:#8b91a3; --hot:#ff5a3c; --cold:#4f8cff; --ok:#3ecf8e; --warn:#ffbd2e;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.6 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;
+  padding:14px 14px 110px;max-width:760px;margin:0 auto}
+h1{font-size:19px;margin:6px 0 2px;letter-spacing:.5px}
+h1 small{font-size:12px;color:var(--dim);font-weight:400;letter-spacing:0}
+.sub{color:var(--dim);font-size:12.5px;margin-bottom:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:11px}
+.lbl{font-size:12px;color:var(--dim);margin:0 0 8px;display:flex;justify-content:space-between}
+.lbl b{color:var(--cold);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--ink);
+  padding:7px 11px;border-radius:9px;font-size:13px;cursor:pointer;transition:.12s}
+.chip:active{transform:scale(.96)}
+.chip small{display:block;font-size:10.5px;color:var(--dim);margin-top:1px}
+.chip[aria-pressed="true"]{background:#2b1c1a;border-color:var(--hot);color:#ffd9d0}
+.chip[aria-pressed="true"] small{color:#c98a7d}
+input[type=text],textarea{width:100%;background:#0b0c10;color:var(--ink);
+  border:1px solid var(--line);border-radius:9px;padding:10px;font:14px/1.55 inherit;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--cold)}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+.mini{font-size:11.5px;color:var(--dim)}
+.btns{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:760px;display:flex;gap:9px;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(14,15,19,.92);border-top:1px solid var(--line)}
+button{font:inherit;border-radius:11px;border:1px solid var(--line);cursor:pointer}
+#go{flex:2;background:linear-gradient(135deg,#ff5a3c,#ff8a3c);color:#1a0d09;font-weight:700;font-size:16px;padding:14px;border:none}
+#re{flex:1;background:var(--card2);color:var(--ink);padding:14px}
+#go:active,#re:active{transform:scale(.98)}
+#out{min-height:120px;font-size:14px}
+pre#txt{margin:0;white-space:pre-wrap;word-break:break-word;font:13.5px/1.62 var(--mono);color:#dfe3ee}
+.meta{font-size:11.5px;color:var(--dim);margin-bottom:8px;display:flex;gap:10px;flex-wrap:wrap}
+.meta span b{color:var(--hot);font-weight:600}
+#copy{width:100%;margin-top:9px;padding:11px;background:#1d2a3d;color:#a9c8ff;border:1px solid #2b4260;font-size:14px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.dim{color:var(--dim)}
+hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+
+#target{width:100%;min-height:100px;padding:12px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:9px;font:inherit;resize:vertical}
+#status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div class="box">
-  <h1>命令生成器</h1>
-  <p>输入目标，一键生成可直接发给 AI Agent 的命令</p>
-  <span class="tag">即将上线 · cmd.kingwang.me</span>
+<h1>Trapper <small>提示词工作台</small></h1>
+<div class="sub">选一个场景，填入你的任务，生成可复制的提示词。</div>
+
+<section>
+  <p class="lbl" id="scene-label">场景</p>
+  <div class="chips" id="scenes" role="group" aria-labelledby="scene-label"></div>
+</section>
+
+<section>
+  <p class="lbl"><label for="target">任务描述</label></p>
+  <textarea id="target" placeholder="例：帮我检查这段代码的边界条件，并给出修复建议"></textarea>
+</section>
+
+<section>
+  <p class="lbl" id="length-label">篇幅</p>
+  <div class="chips" id="lengths" role="group" aria-labelledby="length-label"></div>
+  <hr>
+  <p class="lbl" id="model-label">模型</p>
+  <div class="chips" id="models" role="group" aria-labelledby="model-label"></div>
+</section>
+
+<section>
+  <p class="lbl">生成结果</p>
+  <div id="out">
+    <p class="dim" id="hint">填好任务描述后，点「生成」。</p>
+    <pre id="txt" hidden></pre>
+  </div>
+  <button id="copy" type="button" hidden>复制提示词</button>
+  <div id="status" role="status"></div>
+</section>
+
+<div class="btns">
+  <button id="re" type="button">清空</button>
+  <button id="go" type="button">生成</button>
 </div>
+<script>
+const scenes = {
+  '通用': '先回答问题，再给出主要依据和必要步骤。标明影响结论的假设。',
+  '写作': '根据任务推断读者和写作目的，给出可直接使用的初稿。需要核实的事实请标明。',
+  '学习解题': '解释用到的概念，逐步展示解法，并给出一个可用于自查的方法。',
+  '代码审查': '定位缺陷、涉及的代码和影响，给出最小修复建议，以及回归测试要覆盖的正常和边界场景。',
+  '漏洞修复': '分析代码中的缺陷、影响范围和根因。给出补丁、缓解措施及安全回归检查建议。'
+};
+const lengths = {
+  '精简': '保留结论和关键步骤。',
+  '标准': '按小节组织，给出足够的说明。',
+  '详细': '展开依据、假设和边界情况，提供必要的示例。'
+};
+const models = {
+  '自动': '',
+  'Claude': '用清晰的小节组织交付内容。',
+  'GPT': '在末尾用简短清单核对交付内容。',
+  'Gemini': '按主要任务分节，给出清晰的小标题。',
+  'DeepSeek': '为主要结论附上依据。',
+  'Qwen': '按任务所列顺序回答。',
+  'Grok': '直接给出要点和结果。',
+  'Kimi': '补充与任务相关的易错点。',
+  '本地模型': '遵循任务中已明确的输出格式。'
+};
+
+function choices(id, options, defaultValue) {
+  const group = document.getElementById(id);
+  let selected = defaultValue;
+  Object.keys(options).forEach(label => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(label === selected));
+    button.addEventListener('click', () => {
+      group.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+      selected = label;
+      button.setAttribute('aria-pressed', 'true');
+    });
+    group.appendChild(button);
+  });
+  return () => options[selected];
+}
+
+const scene = choices('scenes', scenes, '通用');
+const length = choices('lengths', lengths, '标准');
+const model = choices('models', models, '自动');
+const target = document.getElementById('target');
+const output = document.getElementById('txt');
+const hint = document.getElementById('hint');
+const copy = document.getElementById('copy');
+const status = document.getElementById('status');
+
+function showResult(result) {
+  output.textContent = result;
+  const hasResult = Boolean(result);
+  output.hidden = !hasResult;
+  copy.hidden = !hasResult;
+  hint.hidden = hasResult;
+  copy.textContent = '复制提示词';
+}
+
+document.getElementById('go').addEventListener('click', () => {
+  const task = target.value.trim();
+  if (!task) {
+    showResult('');
+    hint.textContent = '请先填写任务描述。';
+    status.textContent = hint.textContent;
+    target.focus();
+    return;
+  }
+  const instructions = [scene(), length(), model()].filter(Boolean).join('\n');
+  showResult(`任务\n${task}\n\n回答要求\n${instructions}`);
+  status.textContent = '提示词已生成。';
+  output.scrollIntoView({ block: 'nearest' });
+});
+
+document.getElementById('re').addEventListener('click', () => {
+  target.value = '';
+  showResult('');
+  hint.textContent = '填好任务描述后，点「生成」。';
+  status.textContent = '已清空。';
+  target.focus();
+});
+
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(output.textContent);
+    copy.textContent = '已复制';
+    status.textContent = '提示词已复制。';
+  } catch {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(output);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    copy.textContent = '已选中，请手动复制';
+    status.textContent = copy.textContent;
+  }
+});
+</script>
 </body>
 </html>
